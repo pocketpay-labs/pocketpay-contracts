@@ -44,8 +44,6 @@ use soroban_sdk::{
 // helpers
 // ────────────────────────────────────────────────────────────
 
-
-
 /// Returns a snapshot of all vault state for a given user.
 fn snapshot(env: &Env, client: &SavingsVaultClient, user: &Address) -> (i128, i128, u32) {
     let bal = client.get_balance(user);
@@ -390,7 +388,11 @@ fn test_failed_withdraw_lock_token_transfer_failure_preserves_state() {
     // `from.require_auth()` the SAC transfer performs internally.
     let contract_address = contract_id;
     let contract_balance = token_client.balance(&contract_address);
-    token_client.transfer(&contract_address, &Address::generate(&env), &contract_balance);
+    token_client.transfer(
+        &contract_address,
+        &Address::generate(&env),
+        &contract_balance,
+    );
 
     // Attempt withdraw_lock - should fail due to insufficient contract token balance
     let result = client.try_withdraw_lock(&user, &lock_id);
@@ -415,7 +417,9 @@ fn test_failed_withdraw_lock_token_transfer_failure_preserves_state() {
     );
 
     // Verify the lock entry itself is unchanged
-    let lock = client.get_lock(&user, &lock_id).expect("lock should still exist");
+    let lock = client
+        .get_lock(&user, &lock_id)
+        .expect("lock should still exist");
     assert_eq!(lock.amount, 200, "lock amount should remain unchanged");
     assert!(!lock.withdrawn, "lock should not be marked as withdrawn");
 }
@@ -455,7 +459,10 @@ fn test_failed_withdraw_token_transfer_failure_preserves_state() {
     // check the SAC performs on the contract address itself.
     let contract_address = contract_id.clone();
     let contract_balance = token_client.balance(&contract_address);
-    assert_eq!(contract_balance, 800, "custody = sum of liabilities pre-drain");
+    assert_eq!(
+        contract_balance, 800,
+        "custody = sum of liabilities pre-drain"
+    );
     let sink = Address::generate(&env);
     env.mock_all_auths();
     token_client.transfer(&contract_address, &sink, &contract_balance);

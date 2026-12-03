@@ -12,8 +12,8 @@
 use super::*;
 use soroban_sdk::testutils::{Address as _, Events};
 use soroban_sdk::IntoVal;
-use std::string::{String, ToString};
 use std::format;
+use std::string::{String, ToString};
 
 use crate::ContractError;
 use test_helpers::*;
@@ -49,8 +49,11 @@ fn error_code_1001_amount_not_positive_on_deposit() {
     let user = Address::generate(&env);
     let msg = catch_panic_message(|| client.deposit(&user, &0));
     assert!(
-        msg.contains((ContractError::AmountNotPositive as u32).to_string().as_str())
-            || msg.contains("AmountNotPositive"),
+        msg.contains(
+            (ContractError::AmountNotPositive as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("AmountNotPositive"),
         "panic payload must reference error code 1001 AmountNotPositive; got: {}",
         msg
     );
@@ -63,8 +66,11 @@ fn error_code_1001_amount_not_positive_on_withdraw() {
     let user = Address::generate(&env);
     let msg = catch_panic_message(|| client.withdraw(&user, &-1));
     assert!(
-        msg.contains((ContractError::AmountNotPositive as u32).to_string().as_str())
-            || msg.contains("AmountNotPositive"),
+        msg.contains(
+            (ContractError::AmountNotPositive as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("AmountNotPositive"),
         "panic payload must reference error code 1001 AmountNotPositive; got: {}",
         msg
     );
@@ -76,10 +82,15 @@ fn error_code_1001_amount_not_positive_on_lock() {
     let (_contract_id, client, _token_client, _token_admin, _vault_admin) = vault_with_sac(&env);
     let user = Address::generate(&env);
     set_ledger_timestamp(&env, 1_000);
-    let msg = catch_panic_message(|| { client.lock_funds(&user, &0, &5_000); });
+    let msg = catch_panic_message(|| {
+        client.lock_funds(&user, &0, &5_000);
+    });
     assert!(
-        msg.contains((ContractError::AmountNotPositive as u32).to_string().as_str())
-            || msg.contains("AmountNotPositive"),
+        msg.contains(
+            (ContractError::AmountNotPositive as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("AmountNotPositive"),
         "panic payload must reference error code 1001; got: {}",
         msg
     );
@@ -91,10 +102,15 @@ fn error_code_1002_unlock_time_not_in_future_lock_funds() {
     let (_contract_id, client, _token_client, _token_admin, _vault_admin) = vault_with_sac(&env);
     let user = Address::generate(&env);
     set_ledger_timestamp(&env, 1_000);
-    let msg = catch_panic_message(|| { client.lock_funds(&user, &50, &1_000); });
+    let msg = catch_panic_message(|| {
+        client.lock_funds(&user, &50, &1_000);
+    });
     assert!(
-        msg.contains((ContractError::UnlockTimeNotInFuture as u32).to_string().as_str())
-            || msg.contains("UnlockTimeNotInFuture"),
+        msg.contains(
+            (ContractError::UnlockTimeNotInFuture as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("UnlockTimeNotInFuture"),
         "panic payload must reference error code 1002; got: {}",
         msg
     );
@@ -109,10 +125,15 @@ fn error_code_1003_lock_duration_exceeds_maximum() {
     let user = Address::generate(&env);
     token_admin.mint(&user, &1_000);
     client.deposit(&user, &500);
-    let msg = catch_panic_message(|| { client.lock_funds(&user, &10, &10_000); });
+    let msg = catch_panic_message(|| {
+        client.lock_funds(&user, &10, &10_000);
+    });
     assert!(
-        msg.contains((ContractError::LockDurationExceedsMaximum as u32).to_string().as_str())
-            || msg.contains("LockDurationExceedsMaximum"),
+        msg.contains(
+            (ContractError::LockDurationExceedsMaximum as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("LockDurationExceedsMaximum"),
         "panic payload must reference error code 1003; got: {}",
         msg
     );
@@ -127,10 +148,15 @@ fn error_code_1004_lock_duration_below_minimum() {
     let user = Address::generate(&env);
     token_admin.mint(&user, &1_000);
     client.deposit(&user, &500);
-    let msg = catch_panic_message(|| { client.lock_funds(&user, &10, &2_000); });
+    let msg = catch_panic_message(|| {
+        client.lock_funds(&user, &10, &2_000);
+    });
     assert!(
-        msg.contains((ContractError::LockDurationBelowMinimum as u32).to_string().as_str())
-            || msg.contains("LockDurationBelowMinimum"),
+        msg.contains(
+            (ContractError::LockDurationBelowMinimum as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("LockDurationBelowMinimum"),
         "panic payload must reference error code 1004; got: {}",
         msg
     );
@@ -145,8 +171,11 @@ fn error_code_1005_amount_below_minimum_deposit() {
     token_admin.mint(&user, &1_000);
     let msg = catch_panic_message(|| client.deposit(&user, &50));
     assert!(
-        msg.contains((ContractError::AmountBelowMinimumDeposit as u32).to_string().as_str())
-            || msg.contains("AmountBelowMinimumDeposit"),
+        msg.contains(
+            (ContractError::AmountBelowMinimumDeposit as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("AmountBelowMinimumDeposit"),
         "panic payload must reference error code 1005; got: {}",
         msg
     );
@@ -158,8 +187,11 @@ fn error_code_1006_pause_duration_must_be_positive() {
     let (_contract_id, client, _token_client, _token_admin, vault_admin) = vault_with_sac(&env);
     let msg = catch_panic_message(|| client.pause(&vault_admin, &0));
     assert!(
-        msg.contains((ContractError::PauseDurationMustBePositive as u32).to_string().as_str())
-            || msg.contains("PauseDurationMustBePositive"),
+        msg.contains(
+            (ContractError::PauseDurationMustBePositive as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("PauseDurationMustBePositive"),
         "panic payload must reference error code 1006; got: {}",
         msg
     );
@@ -171,8 +203,11 @@ fn error_code_1007_min_deposit_amount_negative() {
     let (_contract_id, client, _token_client, _token_admin, vault_admin) = vault_with_sac(&env);
     let msg = catch_panic_message(|| client.set_min_deposit_amount(&vault_admin, &-1));
     assert!(
-        msg.contains((ContractError::MinDepositAmountNegative as u32).to_string().as_str())
-            || msg.contains("MinDepositAmountNegative"),
+        msg.contains(
+            (ContractError::MinDepositAmountNegative as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("MinDepositAmountNegative"),
         "panic payload must reference error code 1007; got: {}",
         msg
     );
@@ -189,8 +224,11 @@ fn error_code_2001_not_authorized_admin_wrong_caller() {
     let rando = Address::generate(&env);
     let msg = catch_panic_message(|| client.unpause(&rando));
     assert!(
-        msg.contains((ContractError::NotAuthorizedAdmin as u32).to_string().as_str())
-            || msg.contains("NotAuthorizedAdmin"),
+        msg.contains(
+            (ContractError::NotAuthorizedAdmin as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("NotAuthorizedAdmin"),
         "panic payload must reference error code 2001; got: {}",
         msg
     );
@@ -207,8 +245,11 @@ fn error_code_3001_already_initialized() {
     let other_token = Address::generate(&env);
     let msg = catch_panic_message(|| client.initialize(&vault_admin, &other_token));
     assert!(
-        msg.contains((ContractError::AlreadyInitialized as u32).to_string().as_str())
-            || msg.contains("AlreadyInitialized"),
+        msg.contains(
+            (ContractError::AlreadyInitialized as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("AlreadyInitialized"),
         "panic payload must reference error code 3001; got: {}",
         msg
     );
@@ -256,8 +297,11 @@ fn error_code_4001_insufficient_balance_withdraw() {
     let user = Address::generate(&env);
     let msg = catch_panic_message(|| client.withdraw(&user, &999_999));
     assert!(
-        msg.contains((ContractError::InsufficientBalance as u32).to_string().as_str())
-            || msg.contains("InsufficientBalance"),
+        msg.contains(
+            (ContractError::InsufficientBalance as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("InsufficientBalance"),
         "panic payload must reference error code 4001; got: {}",
         msg
     );
@@ -269,10 +313,15 @@ fn error_code_4002_insufficient_balance_to_lock() {
     let (_contract_id, client, _token_client, _token_admin, _vault_admin) = vault_with_sac(&env);
     let user = Address::generate(&env);
     set_ledger_timestamp(&env, 1_000);
-    let msg = catch_panic_message(|| { client.lock_funds(&user, &9_999, &5_000); });
+    let msg = catch_panic_message(|| {
+        client.lock_funds(&user, &9_999, &5_000);
+    });
     assert!(
-        msg.contains((ContractError::InsufficientBalanceToLock as u32).to_string().as_str())
-            || msg.contains("InsufficientBalanceToLock"),
+        msg.contains(
+            (ContractError::InsufficientBalanceToLock as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("InsufficientBalanceToLock"),
         "panic payload must reference error code 4002; got: {}",
         msg
     );
@@ -287,7 +336,9 @@ fn error_code_5001_lock_not_found_on_withdraw() {
     let env = test_env();
     let (_contract_id, client, _token_client, _token_admin, _vault_admin) = vault_with_sac(&env);
     let user = Address::generate(&env);
-    let msg = catch_panic_message(|| { client.withdraw_lock(&user, &1337); });
+    let msg = catch_panic_message(|| {
+        client.withdraw_lock(&user, &1337);
+    });
     assert!(
         msg.contains((ContractError::LockNotFound as u32).to_string().as_str())
             || msg.contains("LockNotFound"),
@@ -308,10 +359,15 @@ fn error_code_5002_lock_already_withdrawn() {
     let id = client.lock_funds(&user, &2_000, &2_000);
     set_ledger_timestamp(&env, 10_000);
     client.withdraw_lock(&user, &id);
-    let msg = catch_panic_message(|| { client.withdraw_lock(&user, &id); });
+    let msg = catch_panic_message(|| {
+        client.withdraw_lock(&user, &id);
+    });
     assert!(
-        msg.contains((ContractError::LockAlreadyWithdrawn as u32).to_string().as_str())
-            || msg.contains("LockAlreadyWithdrawn"),
+        msg.contains(
+            (ContractError::LockAlreadyWithdrawn as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("LockAlreadyWithdrawn"),
         "panic payload must reference error code 5002; got: {}",
         msg
     );
@@ -327,7 +383,9 @@ fn error_code_5003_lock_not_matured() {
     env.mock_all_auths();
     client.deposit(&user, &5_000);
     let id = client.lock_funds(&user, &2_000, &9_999_999);
-    let msg = catch_panic_message(|| { client.withdraw_lock(&user, &id); });
+    let msg = catch_panic_message(|| {
+        client.withdraw_lock(&user, &id);
+    });
     assert!(
         msg.contains((ContractError::LockNotMatured as u32).to_string().as_str())
             || msg.contains("LockNotMatured"),
@@ -346,10 +404,15 @@ fn error_code_5004_extend_lock_time_not_increased() {
     env.mock_all_auths();
     client.deposit(&user, &5_000);
     let id = client.lock_funds(&user, &2_000, &20_000);
-    let msg = catch_panic_message(|| { client.extend_lock(&user, &id, &15_000); });
+    let msg = catch_panic_message(|| {
+        client.extend_lock(&user, &id, &15_000);
+    });
     assert!(
-        msg.contains((ContractError::ExtendLockTimeNotIncreased as u32).to_string().as_str())
-            || msg.contains("ExtendLockTimeNotIncreased"),
+        msg.contains(
+            (ContractError::ExtendLockTimeNotIncreased as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("ExtendLockTimeNotIncreased"),
         "panic payload must reference error code 5004; got: {}",
         msg
     );
@@ -366,8 +429,11 @@ fn error_code_8001_cannot_transfer_admin_to_self() {
     let same = vault_admin.clone();
     let msg = catch_panic_message(|| client.transfer_admin(&vault_admin, &same));
     assert!(
-        msg.contains((ContractError::CannotTransferAdminToSelf as u32).to_string().as_str())
-            || msg.contains("CannotTransferAdminToSelf"),
+        msg.contains(
+            (ContractError::CannotTransferAdminToSelf as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("CannotTransferAdminToSelf"),
         "panic payload must reference error code 8001; got: {}",
         msg
     );
@@ -379,8 +445,11 @@ fn error_code_8002_cannot_transfer_admin_to_contract_address() {
     let (contract_id, client, _token_client, _token_admin, vault_admin) = vault_with_sac(&env);
     let msg = catch_panic_message(|| client.transfer_admin(&vault_admin, &contract_id));
     assert!(
-        msg.contains((ContractError::CannotTransferAdminToContractAddress as u32).to_string().as_str())
-            || msg.contains("CannotTransferAdminToContractAddress"),
+        msg.contains(
+            (ContractError::CannotTransferAdminToContractAddress as u32)
+                .to_string()
+                .as_str()
+        ) || msg.contains("CannotTransferAdminToContractAddress"),
         "panic payload must reference error code 8002; got: {}",
         msg
     );

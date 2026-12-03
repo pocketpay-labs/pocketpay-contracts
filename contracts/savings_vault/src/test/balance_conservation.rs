@@ -9,11 +9,10 @@
 //! - locked balance is never negative
 //! - failed (invalid) operations leave both balances unchanged
 
-use alloc::vec::Vec as StdVec;
 use super::test_helpers::*;
 use super::*;
+use alloc::vec::Vec as StdVec;
 use soroban_sdk::{testutils::Address as _, Address, Env};
-
 
 // ---------------------------------------------------------------------------
 // Fixture
@@ -695,7 +694,7 @@ fn conservation_cross_user_isolation() {
         (UserOp::Op(0, Op::Withdraw(300)), Expect::Ok), // available (400) >= 300 → OK
         (UserOp::SetTime(5000), Expect::Ok),
         (UserOp::Op(1, Op::WithdrawLock(0)), Expect::Ok), // withdraw matured lock 0 (150)
-        (UserOp::Op(1, Op::Withdraw(50)), Expect::Ok), // remaining available
+        (UserOp::Op(1, Op::Withdraw(50)), Expect::Ok),    // remaining available
     ]);
 }
 
@@ -830,9 +829,9 @@ fn conservation_table_driven_sequences() {
                     },
                     Expect::Ok,
                 ), // available: 200, locked: 100
-                (Op::SetTime(3000), Expect::Ok), // lock matured
+                (Op::SetTime(3000), Expect::Ok),   // lock matured
                 (Op::WithdrawLock(0), Expect::Ok), // withdraw matured lock 0 (100)
-                (Op::Withdraw(200), Expect::Ok), // withdraw remaining available
+                (Op::Withdraw(200), Expect::Ok),   // withdraw remaining available
                 (Op::Deposit(100), Expect::Ok),
             ],
             100, // 300 - 100 - 200 + 100 = 100
@@ -848,9 +847,9 @@ fn conservation_table_driven_sequences() {
                     },
                     Expect::Ok,
                 ), // available 50, locked 150
-                (Op::SetTime(4000), Expect::Ok), // lock matured
+                (Op::SetTime(4000), Expect::Ok),   // lock matured
                 (Op::WithdrawLock(0), Expect::Ok), // withdraw matured lock 0 (150)
-                (Op::Withdraw(25), Expect::Ok), // withdraw remaining available
+                (Op::Withdraw(25), Expect::Ok),    // withdraw remaining available
             ],
             25,
         ),

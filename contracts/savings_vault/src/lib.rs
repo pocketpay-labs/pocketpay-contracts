@@ -20,6 +20,7 @@
 //! contract's state transitions and error paths.
 
 #![no_std]
+#[cfg(test)]
 extern crate alloc;
 #[cfg(test)]
 extern crate std;
@@ -158,7 +159,6 @@ pub struct ContractConfig {
 pub enum DataKey {
     Admin,
     Balance(Address),
-    Locks(Address),
     /// Individual lock entry stored by (owner, lock_id). This is the primary
     /// storage for lock data; each lock is written and read via this key.
     Lock(Address, u64),
@@ -330,9 +330,11 @@ impl SavingsVault {
     }
 
     fn bump_persistent_ttl(env: &Env, key: &DataKey) {
-        env.storage()
-            .persistent()
-            .extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+        env.storage().persistent().extend_ttl(
+            key,
+            PERSISTENT_TTL_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
     }
 
     fn assert_initialized(env: &Env) -> Result<(), ContractError> {
@@ -389,27 +391,6 @@ impl SavingsVault {
         } else {
             Ok(())
         }
-    }
-
-    #[allow(dead_code)]
-    fn load_locks(env: &Env, user: Address) -> Vec<LockEntry> {
-        let next_lock_id: u64 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::NextLockId(user.clone()))
-            .unwrap_or(1);
-
-        let mut locks = Vec::new(env);
-        for i in 1..next_lock_id {
-            if let Some(lock) = env
-                .storage()
-                .persistent()
-                .get::<_, LockEntry>(&DataKey::Lock(user.clone(), i))
-            {
-                locks.push_back(lock);
-            }
-        }
-        locks
     }
 
     /// Assert the contract is not paused (or that the pause has expired).
@@ -487,7 +468,7 @@ impl SavingsVault {
         env.storage().instance().set(&DataKey::Token, &token);
         env.storage()
             .instance()
-            .set(&DataKey::StorageVersion, &1_u64);
+            .set(&DataKey::StorageVersion, &STORAGE_VERSION);
         Self::bump_instance_ttl(&env);
 
         // Emit a single initialize event. Topic tuple `(Symbol("initialize"), admin)`
@@ -1131,7 +1112,11 @@ impl SavingsVault {
         Self::bump_persistent_ttl(&env, &lock_key);
 
         let total_locked_key = DataKey::TotalLocked(user.clone());
-        let prev_locked: i128 = env.storage().persistent().get(&total_locked_key).unwrap_or(0);
+        let prev_locked: i128 = env
+            .storage()
+            .persistent()
+            .get(&total_locked_key)
+            .unwrap_or(0);
         let updated_locked = prev_locked.saturating_sub(withdrawn_amount);
         env.storage()
             .persistent()
@@ -1414,7 +1399,9 @@ impl SavingsVault {
             .checked_add(1)
             .unwrap_or_else(|| panic_with_error!(&env, ContractError::ArithmeticOverflow));
         let next_id_key = DataKey::NextLockId(user.clone());
-        env.storage().persistent().set(&next_id_key, &next_lock_id_val);
+        env.storage()
+            .persistent()
+            .set(&next_id_key, &next_lock_id_val);
         Self::bump_persistent_ttl(&env, &next_id_key);
 
         let new_lock = LockEntry {
@@ -1439,11 +1426,17 @@ impl SavingsVault {
         Self::bump_persistent_ttl(&env, &balance_key);
 
         let total_locked_key = DataKey::TotalLocked(user.clone());
-        let prev_locked: i128 = env.storage().persistent().get(&total_locked_key).unwrap_or(0);
+        let prev_locked: i128 = env
+            .storage()
+            .persistent()
+            .get(&total_locked_key)
+            .unwrap_or(0);
         let new_locked = prev_locked
             .checked_add(amount)
             .unwrap_or_else(|| panic_with_error!(&env, ContractError::ArithmeticOverflow));
-        env.storage().persistent().set(&total_locked_key, &new_locked);
+        env.storage()
+            .persistent()
+            .set(&total_locked_key, &new_locked);
         Self::bump_persistent_ttl(&env, &total_locked_key);
         Self::bump_instance_ttl(&env);
 

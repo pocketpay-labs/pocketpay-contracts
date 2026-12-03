@@ -105,7 +105,14 @@ pub fn test_token(
     (env, admin, client, token_client, token_admin)
 }
 
-pub fn sac_setup(env: &Env) -> (Address, token::Client<'static>, token::StellarAssetClient<'static>, Address) {
+pub fn sac_setup(
+    env: &Env,
+) -> (
+    Address,
+    token::Client<'static>,
+    token::StellarAssetClient<'static>,
+    Address,
+) {
     let issuer = Address::generate(env);
     let sac = env.register_stellar_asset_contract_v2(issuer.clone());
     let token_addr = sac.address();

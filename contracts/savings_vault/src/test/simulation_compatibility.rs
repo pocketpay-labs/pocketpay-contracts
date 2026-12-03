@@ -100,7 +100,10 @@ fn test_pre_initialization_calls_split_between_safe_defaults_and_deterministic_p
     let user = Address::generate(&env);
 
     // Safe pre-initialization version check.
-    assert_eq!(client.get_version(), soroban_sdk::String::from_str(&env, "0.1.0"));
+    assert_eq!(
+        client.get_version(),
+        soroban_sdk::String::from_str(&env, "0.1.0")
+    );
 
     // Everything else fails before initialization (exact literal message
     // checked below in test_pre_initialization_panic_message_is_identical).
@@ -195,8 +198,7 @@ fn test_state_changing_calls_require_signature_and_fail_without_it() {
 fn test_can_withdraw_predicts_withdraw_lock_outcome_across_maturity_boundary() {
     let env = test_env();
     let (contract_id, client) = init_contract(&env);
-    let (env, _admin, client, _token_client, token_admin) =
-        test_token(env, contract_id, client);
+    let (env, _admin, client, _token_client, token_admin) = test_token(env, contract_id, client);
     let user = Address::generate(&env);
 
     set_ledger_timestamp(&env, 1_000);
@@ -234,8 +236,7 @@ fn test_can_withdraw_predicts_withdraw_lock_outcome_across_maturity_boundary() {
 fn test_failed_state_changing_calls_leave_state_completely_unchanged() {
     let env = test_env();
     let (contract_id, client) = init_contract(&env);
-    let (env, _admin, client, _token_client, token_admin) =
-        test_token(env, contract_id, client);
+    let (env, _admin, client, _token_client, token_admin) = test_token(env, contract_id, client);
     let user = Address::generate(&env);
     token_admin.mint(&user, &1_000);
     client.deposit(&user, &500);
@@ -266,8 +267,7 @@ fn test_failed_state_changing_calls_leave_state_completely_unchanged() {
 fn test_repeated_read_only_simulation_calls_are_idempotent() {
     let env = test_env();
     let (contract_id, client) = init_contract(&env);
-    let (env, _admin, client, _token_client, token_admin) =
-        test_token(env, contract_id, client);
+    let (env, _admin, client, _token_client, token_admin) = test_token(env, contract_id, client);
     let user = Address::generate(&env);
     token_admin.mint(&user, &1_000);
     client.deposit(&user, &300);
@@ -290,8 +290,7 @@ fn test_repeated_read_only_simulation_calls_are_idempotent() {
 fn test_lock_summary_and_list_locks_agree_on_lock_state() {
     let env = test_env();
     let (contract_id, client) = init_contract(&env);
-    let (env, _admin, client, _token_client, token_admin) =
-        test_token(env, contract_id, client);
+    let (env, _admin, client, _token_client, token_admin) = test_token(env, contract_id, client);
     let user = Address::generate(&env);
 
     set_ledger_timestamp(&env, 1_000);

@@ -6,7 +6,10 @@
 //! leaves available balance, locked balance, and lock records completely
 //! unchanged so no partial state survives.
 
-use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 fn test_env() -> Env {
     let env = Env::default();

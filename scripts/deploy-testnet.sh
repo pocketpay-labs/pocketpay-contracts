@@ -23,8 +23,8 @@ if ! command -v cargo &> /dev/null; then
     exit 1
 fi
 
-if ! command -v soroban &> /dev/null; then
-    echo "❌ Error: 'soroban' CLI is not installed or not in PATH."
+if ! command -v stellar &> /dev/null; then
+    echo "❌ Error: 'stellar' CLI is not installed or not in PATH."
     exit 1
 fi
 
@@ -39,7 +39,7 @@ fi
 
 # 4. Deploy to Testnet
 echo "🌐 Deploying to testnet using account '$SOURCE_ACCOUNT'..."
-CONTRACT_ID=$(soroban contract deploy \
+CONTRACT_ID=$(stellar contract deploy \
   --wasm "$WASM_PATH" \
   --source "$SOURCE_ACCOUNT" \
   --network testnet)

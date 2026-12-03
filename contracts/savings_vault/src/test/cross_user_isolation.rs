@@ -28,7 +28,8 @@ fn test_cross_user_deposit_isolation() {
 #[should_panic]
 fn test_cross_user_withdraw_auth_failure() {
     let (env, current_contract_address, client) = strict_setup();
-    let (env, _admin, client, token_client, token_admin) = test_token(env, client);
+    let (env, _admin, client, token_client, token_admin) =
+        test_token(env, current_contract_address.clone(), client);
 
     let user_a = new_user(&env);
     let user_b = new_user(&env);
@@ -46,7 +47,7 @@ fn test_cross_user_withdraw_auth_failure() {
         },
     }]);
     client.deposit(&user_b, &500);
-    
+
     // Transfer asset from user to contract to mock what SAC deposit would do
     env.mock_auths(&[MockAuth {
         address: &user_b,
@@ -77,7 +78,7 @@ fn test_cross_user_withdraw_auth_failure() {
 #[should_panic]
 fn test_cross_user_lock_auth_failure() {
     let (env, _id, client) = strict_setup();
-    let (env, _admin, client, _token_client, _token_admin) = test_token(env, client);
+    let (env, _admin, client, _token_client, _token_admin) = test_token(env, _id, client);
 
     let user_a = new_user(&env);
     let user_b = new_user(&env);

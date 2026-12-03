@@ -49,10 +49,9 @@ fn setup_event_fixture() -> EventOrderingFixture {
     let user = new_user(&env);
     token_admin.mint(&user, &100_000);
 
-    let token_address = env
-        .as_contract(&contract_id, || {
-            env.storage().instance().get(&DataKey::Token).unwrap()
-        });
+    let token_address = env.as_contract(&contract_id, || {
+        env.storage().instance().get(&DataKey::Token).unwrap()
+    });
 
     EventOrderingFixture {
         env,
@@ -87,9 +86,16 @@ fn test_deposit_event_ordering() {
 
     // Event 0: SAC Transfer Event (emitted by Token Contract)
     let (contract_0, topics_0, data_0) = events.get(0).unwrap();
-    assert_eq!(contract_0, f.token_address, "event 0 must originate from SAC token contract");
+    assert_eq!(
+        contract_0, f.token_address,
+        "event 0 must originate from SAC token contract"
+    );
     let topic0_0: Symbol = topics_0.get(0).unwrap().try_into_val(&f.env).unwrap();
-    assert_eq!(topic0_0, symbol_short!("transfer"), "event 0 topic 0 must be 'transfer'");
+    assert_eq!(
+        topic0_0,
+        symbol_short!("transfer"),
+        "event 0 topic 0 must be 'transfer'"
+    );
     let from_0: Address = topics_0.get(1).unwrap().try_into_val(&f.env).unwrap();
     let to_0: Address = topics_0.get(2).unwrap().try_into_val(&f.env).unwrap();
     let amount_0: i128 = data_0.try_into_val(&f.env).unwrap();
@@ -99,9 +105,16 @@ fn test_deposit_event_ordering() {
 
     // Event 1: SavingsVault Deposit Event (emitted by Vault Contract)
     let (contract_1, topics_1, data_1) = events.get(1).unwrap();
-    assert_eq!(contract_1, f.contract_id, "event 1 must originate from vault contract");
+    assert_eq!(
+        contract_1, f.contract_id,
+        "event 1 must originate from vault contract"
+    );
     let topic0_1: Symbol = topics_1.get(0).unwrap().try_into_val(&f.env).unwrap();
-    assert_eq!(topic0_1, symbol_short!("deposit"), "event 1 topic 0 must be 'deposit'");
+    assert_eq!(
+        topic0_1,
+        symbol_short!("deposit"),
+        "event 1 topic 0 must be 'deposit'"
+    );
     let user_1: Address = topics_1.get(1).unwrap().try_into_val(&f.env).unwrap();
     assert_eq!(user_1, f.user);
     let (amount_1, new_balance_1): (i128, i128) = data_1.try_into_val(&f.env).unwrap();
@@ -123,7 +136,11 @@ fn test_multiple_deposits_event_ordering() {
     f.client.deposit(&f.user, &300);
     events.append(&f.env.events().all());
 
-    assert_eq!(events.len(), 4, "two deposits must produce 4 total events (2 per deposit)");
+    assert_eq!(
+        events.len(),
+        4,
+        "two deposits must produce 4 total events (2 per deposit)"
+    );
 
     // Deposit 1 (events 0, 1)
     let (contract_0, topics_0, _) = events.get(0).unwrap();
@@ -179,19 +196,28 @@ fn test_withdraw_event_ordering() {
 
     // Event 0: SAC Transfer Event (from Vault Contract to User)
     let (contract_0, topics_0, data_0) = events.get(0).unwrap();
-    assert_eq!(contract_0, f.token_address, "event 0 must originate from SAC token contract");
+    assert_eq!(
+        contract_0, f.token_address,
+        "event 0 must originate from SAC token contract"
+    );
     let topic0_0: Symbol = topics_0.get(0).unwrap().try_into_val(&f.env).unwrap();
     assert_eq!(topic0_0, symbol_short!("transfer"));
     let from_0: Address = topics_0.get(1).unwrap().try_into_val(&f.env).unwrap();
     let to_0: Address = topics_0.get(2).unwrap().try_into_val(&f.env).unwrap();
     let amount_0: i128 = data_0.try_into_val(&f.env).unwrap();
-    assert_eq!(from_0, f.contract_id, "transfer from must be vault contract");
+    assert_eq!(
+        from_0, f.contract_id,
+        "transfer from must be vault contract"
+    );
     assert_eq!(to_0, f.user, "transfer to must be withdrawer");
     assert_eq!(amount_0, withdraw_amount);
 
     // Event 1: SavingsVault Withdraw Event
     let (contract_1, topics_1, data_1) = events.get(1).unwrap();
-    assert_eq!(contract_1, f.contract_id, "event 1 must originate from vault contract");
+    assert_eq!(
+        contract_1, f.contract_id,
+        "event 1 must originate from vault contract"
+    );
     let topic0_1: Symbol = topics_1.get(0).unwrap().try_into_val(&f.env).unwrap();
     assert_eq!(topic0_1, symbol_short!("withdraw"));
     let user_1: Address = topics_1.get(1).unwrap().try_into_val(&f.env).unwrap();
@@ -229,7 +255,10 @@ fn test_lock_event_ordering() {
 
     // Event 2 (last event): Vault Lock Event
     let (contract_2, topics_2, data_2) = events.get(2).unwrap();
-    assert_eq!(contract_2, f.contract_id, "lock event must originate from vault contract");
+    assert_eq!(
+        contract_2, f.contract_id,
+        "lock event must originate from vault contract"
+    );
     let topic0_2: Symbol = topics_2.get(0).unwrap().try_into_val(&f.env).unwrap();
     assert_eq!(topic0_2, symbol_short!("lock"));
     let user_2: Address = topics_2.get(1).unwrap().try_into_val(&f.env).unwrap();
@@ -275,7 +304,10 @@ fn test_withdraw_lock_event_ordering() {
 
     // Event 3: SAC Transfer for Matured Lock Release
     let (contract_3, topics_3, data_3) = events.get(3).unwrap();
-    assert_eq!(contract_3, f.token_address, "event 3 must originate from SAC token contract");
+    assert_eq!(
+        contract_3, f.token_address,
+        "event 3 must originate from SAC token contract"
+    );
     let topic0_3: Symbol = topics_3.get(0).unwrap().try_into_val(&f.env).unwrap();
     assert_eq!(topic0_3, symbol_short!("transfer"));
     let from_3: Address = topics_3.get(1).unwrap().try_into_val(&f.env).unwrap();
@@ -287,7 +319,10 @@ fn test_withdraw_lock_event_ordering() {
 
     // Event 4: Vault WithdrawLock Event
     let (contract_4, topics_4, data_4) = events.get(4).unwrap();
-    assert_eq!(contract_4, f.contract_id, "event 4 must originate from vault contract");
+    assert_eq!(
+        contract_4, f.contract_id,
+        "event 4 must originate from vault contract"
+    );
     let topic0_4: Symbol = topics_4.get(0).unwrap().try_into_val(&f.env).unwrap();
     assert_eq!(topic0_4, Symbol::new(&f.env, "withdraw_lock"));
     let user_4: Address = topics_4.get(1).unwrap().try_into_val(&f.env).unwrap();

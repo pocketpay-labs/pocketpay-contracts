@@ -6,7 +6,10 @@
 //! exercised on the user-facing paths (`deposit`, `lock_funds`) that
 //! `require_not_paused` protects.
 
-use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 fn test_env() -> Env {
     let env = Env::default();

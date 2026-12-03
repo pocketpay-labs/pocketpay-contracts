@@ -17,7 +17,10 @@
 //!
 //! No contract logic is modified — these only exercise existing public API.
 
-use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -50,11 +53,7 @@ fn token_address(client: &crate::SavingsVaultClient<'static>) -> Address {
 }
 
 /// Mints `amount` to `user` and deposits it, giving available balance to lock.
-fn fund(
-    client: &crate::SavingsVaultClient<'static>,
-    user: &Address,
-    amount: i128,
-) {
+fn fund(client: &crate::SavingsVaultClient<'static>, user: &Address, amount: i128) {
     let env = client.env.clone();
     let token = token_address(client);
     let token_admin = soroban_sdk::token::StellarAssetClient::new(&env, &token);
@@ -112,7 +111,11 @@ fn test_maturity_exact_second_succeeds() {
     client.withdraw_lock(&user, &id);
     let after = token_balance(&client, &user);
 
-    assert_eq!(after - before, amount, "exact-second withdraw transfers principal");
+    assert_eq!(
+        after - before,
+        amount,
+        "exact-second withdraw transfers principal"
+    );
     let lock = client.get_lock(&user, &id).expect("lock must still exist");
     assert!(lock.withdrawn);
 }
@@ -226,7 +229,9 @@ fn test_wrong_owner_withdraw_not_found_and_state_intact() {
     assert!(res.is_err(), "wrong-owner withdraw must be rejected");
 
     // Owner's lock must remain fully intact and withdrawable.
-    let lock = client.get_lock(&owner, &id).expect("owner lock must persist");
+    let lock = client
+        .get_lock(&owner, &id)
+        .expect("owner lock must persist");
     assert!(!lock.withdrawn);
     assert_eq!(lock.amount, 500_i128);
     assert_eq!(client.get_locked_balance(&owner), 500_i128);

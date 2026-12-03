@@ -5,7 +5,7 @@
 
 > **This contract is for educational and testnet use.** Review the following before any mainnet deployment.
 
-See the [Admin Role](docs/admin-role.md) document for details on what the `initialize(admin)` value records, what the admin can and cannot do today, and future admin design considerations.
+See the [Admin Role](docs/admin-role.md) document for details on what the `initialize(admin, token)` value records, what the admin can and cannot do today, and future admin design considerations.
 
 See the [Admin & Emergency Mechanism Threat Model](docs/admin-pause-threat-model.md) for a security analysis of malicious admin, compromised admin, accidental pause, and blocked-withdrawal scenarios, including mitigations and trust assumptions.
 
@@ -13,7 +13,7 @@ See the [Admin & Emergency Mechanism Threat Model](docs/admin-pause-threat-model
 
 | Function | Description |
 |---|---|
-| `initialize(admin)` | One-time setup; records the admin address |
+| `initialize(admin, token)` | One-time setup; records the admin and accepted SAC token addresses |
 | `deposit(user, amount)` | Add funds to a user's vault |
 | `withdraw(user, amount)` | Remove funds from a user's vault |
 | `get_balance(user)` | Query available (unlocked) balance |
@@ -244,9 +244,9 @@ stellar-pocketpay-contracts/
 - Admin and initialization flags use **instance** storage (tied to contract lifetime).
 
 ### Known Limitations
-- **No real token transfers**: This contract tracks balances internally but does not yet integrate with the Stellar Asset Contract (SAC) for actual XLM/token transfers. A production version should call the token contract's `transfer()` function.
-- **Single unlock time**: Locking funds multiple times overwrites the previous unlock timestamp. A production version might use per-lock entries.
-- **No admin recovery**: There is no mechanism for the admin to recover or migrate funds.
+- **Testnet / Educational Focus**: This contract has not undergone an external third-party audit; review all security assumptions before mainnet deployment.
+- **Per-lock entries**: Locks are stored per `(user, lock_id)` and must be withdrawn individually via `withdraw_lock`.
+- **No admin recovery**: There is no mechanism for the admin to recover or migrate user funds.
 - **No upgrade mechanism**: The contract does not implement `upgrade()`. Consider adding this for mainnet.
 
 ---

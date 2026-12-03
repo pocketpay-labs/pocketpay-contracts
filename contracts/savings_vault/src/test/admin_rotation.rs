@@ -5,7 +5,7 @@
 
 use super::*;
 use soroban_sdk::{
-    testutils::Address as _, testutils::Events, symbol_short, Address, Env, Symbol, TryIntoVal,
+    symbol_short, testutils::Address as _, testutils::Events, Address, Env, Symbol, TryIntoVal,
 };
 use test_helpers::*;
 
@@ -105,7 +105,10 @@ fn test_revoked_admin_cannot_pause_or_unpause() {
 
     // Verify original admin cannot pause
     let res_pause = client.try_pause(&original_admin, &3600);
-    assert!(res_pause.is_err(), "Old admin must not be able to pause contract");
+    assert!(
+        res_pause.is_err(),
+        "Old admin must not be able to pause contract"
+    );
 
     // New admin pauses contract
     client.pause(&new_admin, &3600);
@@ -113,7 +116,10 @@ fn test_revoked_admin_cannot_pause_or_unpause() {
 
     // Verify original admin cannot unpause
     let res_unpause = client.try_unpause(&original_admin);
-    assert!(res_unpause.is_err(), "Old admin must not be able to unpause contract");
+    assert!(
+        res_unpause.is_err(),
+        "Old admin must not be able to unpause contract"
+    );
 
     // New admin can unpause
     client.unpause(&new_admin);
@@ -212,7 +218,10 @@ fn test_cyclic_admin_rotation() {
     assert!(client.is_paused());
 
     let res_b_pause = client.try_unpause(&admin_b);
-    assert!(res_b_pause.is_err(), "Admin B must be revoked after transferring back to A");
+    assert!(
+        res_b_pause.is_err(),
+        "Admin B must be revoked after transferring back to A"
+    );
 }
 
 // =========================================================================
@@ -230,7 +239,9 @@ fn test_transfer_admin_emits_event_schema() {
     client.transfer_admin(&admin_a, &admin_b);
 
     let events = env.events().all();
-    let event = events.last().expect("event must be emitted on transfer_admin");
+    let event = events
+        .last()
+        .expect("event must be emitted on transfer_admin");
 
     // Verify contract address
     assert_eq!(event.0, contract_id);

@@ -233,7 +233,8 @@ struct MultiFuzzFixture {
 
 fn new_multi_fuzz_fixture(count: usize) -> MultiFuzzFixture {
     let (env, contract_id, client) = setup();
-    let (env, _admin, client, _token_client, token_admin) = test_token(env, contract_id.clone(), client);
+    let (env, _admin, client, _token_client, token_admin) =
+        test_token(env, contract_id.clone(), client);
     let mut users = Vec::new(&env);
     let mut expected_totals = Vec::new(&env);
     for _ in 0..count {
