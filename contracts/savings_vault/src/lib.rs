@@ -30,6 +30,10 @@ use soroban_sdk::{
 };
 
 const MAX_LOCK_PAGE_SIZE: u32 = 50;
+const INSTANCE_TTL_THRESHOLD: u32 = 17_280;
+const INSTANCE_BUMP_AMOUNT: u32 = 518_400;
+const PERSISTENT_TTL_THRESHOLD: u32 = 17_280;
+const PERSISTENT_BUMP_AMOUNT: u32 = 518_400;
 
 // ---------------------------------------------------------------------------
 // Structs
@@ -158,6 +162,8 @@ pub enum DataKey {
     /// storage for lock data; each lock is written and read via this key.
     Lock(Address, u64),
     NextLockId(Address),
+    /// O(1) aggregate of non-withdrawn locked balance per user.
+    TotalLocked(Address),
     Initialized,
     /// The accepted token contract address configured during initialisation.
     Token,
@@ -256,6 +262,8 @@ pub enum ContractError {
     /// Semantic twin of `InsufficientBalance` used specifically by
     /// `lock_funds` so SDKs can map the two contexts to different copy.
     InsufficientBalanceToLock = 4002,
+    /// Arithmetic overflow during balance, lock, or timestamp computation.
+    ArithmeticOverflow = 4003,
 
     // ---- 5000s: Locks ----------------------------------------------------
     /// `get_lock`, `withdraw_lock` or `extend_lock` referenced a lock id
@@ -307,6 +315,18 @@ impl SavingsVault {
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    fn bump_instance_ttl(env: &Env) {
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_BUMP_AMOUNT);
+    }
+
+    fn bump_persistent_ttl(env: &Env, key: &DataKey) {
+        env.storage()
+            .persistent()
+            .extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_BUMP_AMOUNT);
+    }
 
     fn assert_initialized(env: &Env) -> Result<(), ContractError> {
         if !env.storage().instance().has(&DataKey::Initialized) {
@@ -456,6 +476,7 @@ impl SavingsVault {
         env.storage()
             .instance()
             .set(&DataKey::StorageVersion, &1_u64);
+        Self::bump_instance_ttl(&env);
 
         // Emit a single initialize event. Topic tuple `(Symbol("initialize"), admin)`
         // with the token address as the data payload. The prior redundant
@@ -576,6 +597,7 @@ impl SavingsVault {
         let expiry = env.ledger().timestamp() + duration_secs;
         env.storage().instance().set(&DataKey::Paused, &true);
         env.storage().instance().set(&DataKey::PauseExpiry, &expiry);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("pause"), admin.clone());
         env.events().publish(topics, expiry);
@@ -621,6 +643,7 @@ impl SavingsVault {
 
         env.storage().instance().set(&DataKey::Paused, &false);
         env.storage().instance().set(&DataKey::PauseExpiry, &0_u64);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("unpause"), admin.clone());
         env.events().publish(topics, ());
@@ -652,6 +675,7 @@ impl SavingsVault {
         env.storage()
             .instance()
             .set(&DataKey::MinDepositAmount, &min_amount);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("cfg_min"), admin.clone());
         env.events().publish(topics, min_amount);
@@ -693,6 +717,7 @@ impl SavingsVault {
         env.storage()
             .instance()
             .set(&DataKey::MaxLockDurationSecs, &max_duration_secs);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("cfg_maxlk"), admin.clone());
         env.events().publish(topics, max_duration_secs);
@@ -735,6 +760,7 @@ impl SavingsVault {
         env.storage()
             .instance()
             .set(&DataKey::MinLockDurationSecs, &min_duration_secs);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("cfg_minlk"), admin.clone());
         env.events().publish(topics, min_duration_secs);
@@ -932,9 +958,10 @@ impl SavingsVault {
             .unwrap_or(0);
 
         let new_balance = current_balance + amount;
-        env.storage()
-            .persistent()
-            .set(&DataKey::Balance(user.clone()), &new_balance);
+        let balance_key = DataKey::Balance(user.clone());
+        env.storage().persistent().set(&balance_key, &new_balance);
+        Self::bump_persistent_ttl(&env, &balance_key);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("deposit"), user.clone());
         let payload = (amount, new_balance);
@@ -986,12 +1013,15 @@ impl SavingsVault {
         let token_client = token::Client::new(&env, &token);
         let contract_address = env.current_contract_address();
 
-        token_client.transfer(&contract_address, &user, &amount);
-
         current_balance -= amount;
+        let balance_key = DataKey::Balance(user.clone());
         env.storage()
             .persistent()
-            .set(&DataKey::Balance(user.clone()), &current_balance);
+            .set(&balance_key, &current_balance);
+        Self::bump_persistent_ttl(&env, &balance_key);
+        Self::bump_instance_ttl(&env);
+
+        token_client.transfer(&contract_address, &user, &amount);
 
         let topics = (symbol_short!("withdraw"), user.clone());
         let payload = (amount, current_balance);
@@ -1054,14 +1084,23 @@ impl SavingsVault {
         let contract_address = env.current_contract_address();
 
         let withdrawn_amount = lock.amount;
-        token_client.transfer(&contract_address, &user, &withdrawn_amount);
-
         lock.withdrawn = true;
         lock.amount = 0;
 
+        let lock_key = DataKey::Lock(user.clone(), lock_id);
+        env.storage().persistent().set(&lock_key, &lock);
+        Self::bump_persistent_ttl(&env, &lock_key);
+
+        let total_locked_key = DataKey::TotalLocked(user.clone());
+        let prev_locked: i128 = env.storage().persistent().get(&total_locked_key).unwrap_or(0);
+        let updated_locked = prev_locked.saturating_sub(withdrawn_amount);
         env.storage()
             .persistent()
-            .set(&DataKey::Lock(user.clone(), lock_id), &lock);
+            .set(&total_locked_key, &updated_locked);
+        Self::bump_persistent_ttl(&env, &total_locked_key);
+        Self::bump_instance_ttl(&env);
+
+        token_client.transfer(&contract_address, &user, &withdrawn_amount);
 
         let topics = (Symbol::new(&env, "withdraw_lock"), user.clone());
         let payload = (lock_id, withdrawn_amount);
@@ -1335,9 +1374,9 @@ impl SavingsVault {
             .get(&DataKey::NextLockId(user.clone()))
             .unwrap_or(1);
 
-        env.storage()
-            .persistent()
-            .set(&DataKey::NextLockId(user.clone()), &(next_id + 1));
+        let next_id_key = DataKey::NextLockId(user.clone());
+        env.storage().persistent().set(&next_id_key, &(next_id + 1));
+        Self::bump_persistent_ttl(&env, &next_id_key);
 
         let new_lock = LockEntry {
             id: next_id,
@@ -1348,30 +1387,26 @@ impl SavingsVault {
             withdrawn: false,
         };
 
-        env.storage()
-            .persistent()
-            .set(&DataKey::Lock(user.clone(), next_id), &new_lock);
+        let lock_key = DataKey::Lock(user.clone(), next_id);
+        env.storage().persistent().set(&lock_key, &new_lock);
+        Self::bump_persistent_ttl(&env, &lock_key);
 
         current_balance -= amount;
 
+        let balance_key = DataKey::Balance(user.clone());
         env.storage()
             .persistent()
-            .set(&DataKey::Balance(user.clone()), &current_balance);
+            .set(&balance_key, &current_balance);
+        Self::bump_persistent_ttl(&env, &balance_key);
 
-        // Sum all active (non-withdrawn, not-yet-matured) locks for the event payload,
-        // including the one just stored above.
-        let mut new_locked: i128 = 0;
-        for i in 1..=next_id {
-            if let Some(l) = env
-                .storage()
-                .persistent()
-                .get::<_, LockEntry>(&DataKey::Lock(user.clone(), i))
-            {
-                if !l.withdrawn && current_time < l.unlock_time {
-                    new_locked += l.amount;
-                }
-            }
-        }
+        let total_locked_key = DataKey::TotalLocked(user.clone());
+        let prev_locked: i128 = env.storage().persistent().get(&total_locked_key).unwrap_or(0);
+        let new_locked = prev_locked
+            .checked_add(amount)
+            .unwrap_or_else(|| panic_with_error!(&env, ContractError::ArithmeticOverflow));
+        env.storage().persistent().set(&total_locked_key, &new_locked);
+        Self::bump_persistent_ttl(&env, &total_locked_key);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("lock"), user.clone());
         let payload = (amount, unlock_time, current_balance, new_locked);
@@ -1448,9 +1483,10 @@ impl SavingsVault {
         let old_unlock_time = lock.unlock_time;
         lock.unlock_time = new_unlock_time;
 
-        env.storage()
-            .persistent()
-            .set(&DataKey::Lock(user.clone(), lock_id), &lock);
+        let lock_key = DataKey::Lock(user.clone(), lock_id);
+        env.storage().persistent().set(&lock_key, &lock);
+        Self::bump_persistent_ttl(&env, &lock_key);
+        Self::bump_instance_ttl(&env);
 
         let topics = (Symbol::new(&env, "extend_lock"), user.clone());
         let payload = (lock_id, old_unlock_time, new_unlock_time, lock.amount);
@@ -1778,6 +1814,7 @@ impl SavingsVault {
             .get(&DataKey::Admin)
             .unwrap_or_else(|| panic_with_error!(&env, ContractError::RequiredStorageEntryMissing));
         env.storage().instance().set(&DataKey::Admin, &new_admin);
+        Self::bump_instance_ttl(&env);
 
         let topics = (symbol_short!("xferadmin"), old_admin.clone());
         env.events().publish(topics, new_admin.clone());
