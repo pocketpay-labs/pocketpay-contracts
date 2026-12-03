@@ -30,6 +30,7 @@ use soroban_sdk::{
 };
 
 const MAX_LOCK_PAGE_SIZE: u32 = 50;
+pub const MAX_PAUSE_DURATION_SECS: u64 = 30 * 24 * 60 * 60;
 const INSTANCE_TTL_THRESHOLD: u32 = 17_280;
 const INSTANCE_BUMP_AMOUNT: u32 = 518_400;
 const PERSISTENT_TTL_THRESHOLD: u32 = 17_280;
@@ -238,6 +239,12 @@ pub enum ContractError {
     PauseDurationMustBePositive = 1006,
     /// `set_min_deposit_amount` called with a negative value.
     MinDepositAmountNegative = 1007,
+    /// `pause(admin, duration_secs)` exceeded `MAX_PAUSE_DURATION_SECS`.
+    PauseDurationExceedsMaximum = 1008,
+    /// Lock duration bounds conflict (`min_lock_duration > max_lock_duration`).
+    InvalidLockDurationBounds = 1009,
+    /// `initialize` called with the contract's own address as `admin` or `token`.
+    InvalidInitAddress = 1010,
 
     // ---- 2000s: Authorisation --------------------------------------------
     /// Caller is not the stored admin (failed `assert_admin` check inside
@@ -446,7 +453,7 @@ impl SavingsVault {
             .instance()
             .get(&DataKey::StorageVersion)
             .unwrap_or(0);
-        if stored_version != STORAGE_VERSION {
+        if stored_version > STORAGE_VERSION {
             Err(ContractError::StorageVersionUnsupported)
         } else {
             Ok(())
@@ -469,6 +476,11 @@ impl SavingsVault {
 
         // Require the admin to have signed this transaction
         admin.require_auth();
+
+        let self_addr = env.current_contract_address();
+        if admin == self_addr || token == self_addr {
+            panic_with_error!(&env, ContractError::InvalidInitAddress)
+        }
 
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Initialized, &true);
@@ -502,7 +514,6 @@ impl SavingsVault {
     pub fn get_version(env: Env) -> soroban_sdk::String {
         // No need to be initialized for version check, but check storage version if possible
         if env.storage().instance().has(&DataKey::Initialized) {
-            Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
             Self::assert_supported_storage_version(&env)
                 .unwrap_or_else(|e| panic_with_error!(&env, e));
         }
@@ -540,7 +551,6 @@ impl SavingsVault {
     /// - [`ContractError::NotInitialized`] – If the contract has not been initialized.
     pub fn get_token(env: Env) -> Address {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         env.storage()
             .instance()
@@ -593,8 +603,15 @@ impl SavingsVault {
         if duration_secs == 0 {
             panic_with_error!(&env, ContractError::PauseDurationMustBePositive)
         }
+        if duration_secs > MAX_PAUSE_DURATION_SECS {
+            panic_with_error!(&env, ContractError::PauseDurationExceedsMaximum)
+        }
 
-        let expiry = env.ledger().timestamp() + duration_secs;
+        let expiry = env
+            .ledger()
+            .timestamp()
+            .checked_add(duration_secs)
+            .unwrap_or_else(|| panic_with_error!(&env, ContractError::ArithmeticOverflow));
         env.storage().instance().set(&DataKey::Paused, &true);
         env.storage().instance().set(&DataKey::PauseExpiry, &expiry);
         Self::bump_instance_ttl(&env);
@@ -691,6 +708,7 @@ impl SavingsVault {
     /// Returns the current minimum deposit amount rule. `0` means no floor is
     /// enforced (only the base `amount > 0` check applies).
     pub fn get_min_deposit_amount(env: Env) -> i128 {
+        Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         env.storage()
             .instance()
             .get(&DataKey::MinDepositAmount)
@@ -714,6 +732,15 @@ impl SavingsVault {
         admin.require_auth();
         Self::assert_admin(&env, &admin).unwrap_or_else(|e| panic_with_error!(&env, e));
 
+        let min_duration: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MinLockDurationSecs)
+            .unwrap_or(0);
+        if max_duration_secs > 0 && min_duration > 0 && min_duration > max_duration_secs {
+            panic_with_error!(&env, ContractError::InvalidLockDurationBounds)
+        }
+
         env.storage()
             .instance()
             .set(&DataKey::MaxLockDurationSecs, &max_duration_secs);
@@ -733,6 +760,7 @@ impl SavingsVault {
     /// Returns the current maximum lock duration rule (seconds). `0` means no
     /// upper bound is enforced.
     pub fn get_max_lock_duration(env: Env) -> u64 {
+        Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         env.storage()
             .instance()
             .get(&DataKey::MaxLockDurationSecs)
@@ -757,6 +785,15 @@ impl SavingsVault {
         admin.require_auth();
         Self::assert_admin(&env, &admin).unwrap_or_else(|e| panic_with_error!(&env, e));
 
+        let max_duration: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MaxLockDurationSecs)
+            .unwrap_or(0);
+        if min_duration_secs > 0 && max_duration > 0 && min_duration_secs > max_duration {
+            panic_with_error!(&env, ContractError::InvalidLockDurationBounds)
+        }
+
         env.storage()
             .instance()
             .set(&DataKey::MinLockDurationSecs, &min_duration_secs);
@@ -776,6 +813,7 @@ impl SavingsVault {
     /// Returns the current minimum lock duration rule (seconds). `0` means no
     /// lower bound is enforced.
     pub fn get_min_lock_duration(env: Env) -> u64 {
+        Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         env.storage()
             .instance()
             .get(&DataKey::MinLockDurationSecs)
@@ -858,7 +896,6 @@ impl SavingsVault {
     /// - [`ContractError::RequiredStorageEntryMissing`] - If the admin address is missing.
     pub fn get_config(env: Env) -> ContractConfig {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
 
         let paused: bool = env
@@ -895,7 +932,7 @@ impl SavingsVault {
                 }),
             version: soroban_sdk::String::from_str(&env, "0.1.0"),
             paused: effective_paused,
-            pause_expiry,
+            pause_expiry: if effective_paused { pause_expiry } else { 0 },
             min_deposit_amount: env
                 .storage()
                 .instance()
@@ -957,7 +994,9 @@ impl SavingsVault {
             .get(&DataKey::Balance(user.clone()))
             .unwrap_or(0);
 
-        let new_balance = current_balance + amount;
+        let new_balance = current_balance
+            .checked_add(amount)
+            .unwrap_or_else(|| panic_with_error!(&env, ContractError::ArithmeticOverflow));
         let balance_key = DataKey::Balance(user.clone());
         env.storage().persistent().set(&balance_key, &new_balance);
         Self::bump_persistent_ttl(&env, &balance_key);
@@ -1123,7 +1162,6 @@ impl SavingsVault {
     /// Matured locks must be withdrawn via `withdraw_lock`.
     pub fn get_balance(env: Env, user: Address) -> i128 {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         let deposited_balance: i128 = env
             .storage()
@@ -1166,7 +1204,6 @@ impl SavingsVault {
     /// off-chain indexing in that case.
     pub fn get_balance_snapshot(env: Env, user: Address) -> BalanceSnapshot {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
 
         let unlocked: i128 = env
@@ -1240,7 +1277,6 @@ impl SavingsVault {
     /// a very large number of historical locks, prefer off-chain indexing.
     pub fn get_lock_summary(env: Env, user: Address) -> LockSummary {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
 
         let next_lock_id: u64 = env
@@ -1374,8 +1410,11 @@ impl SavingsVault {
             .get(&DataKey::NextLockId(user.clone()))
             .unwrap_or(1);
 
+        let next_lock_id_val = next_id
+            .checked_add(1)
+            .unwrap_or_else(|| panic_with_error!(&env, ContractError::ArithmeticOverflow));
         let next_id_key = DataKey::NextLockId(user.clone());
-        env.storage().persistent().set(&next_id_key, &(next_id + 1));
+        env.storage().persistent().set(&next_id_key, &next_lock_id_val);
         Self::bump_persistent_ttl(&env, &next_id_key);
 
         let new_lock = LockEntry {
@@ -1480,6 +1519,15 @@ impl SavingsVault {
             panic_with_error!(&env, ContractError::ExtendLockTimeNotIncreased)
         }
 
+        let max_duration: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MaxLockDurationSecs)
+            .unwrap_or(0);
+        if max_duration > 0 && new_unlock_time.saturating_sub(current_time) > max_duration {
+            panic_with_error!(&env, ContractError::LockDurationExceedsMaximum)
+        }
+
         let old_unlock_time = lock.unlock_time;
         lock.unlock_time = new_unlock_time;
 
@@ -1507,7 +1555,6 @@ impl SavingsVault {
     /// `withdraw_lock`.
     pub fn get_locked_balance(env: Env, user: Address) -> i128 {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         let next_lock_id: u64 = env
             .storage()
@@ -1533,7 +1580,6 @@ impl SavingsVault {
     /// Returns true if the user has at least one matured lock.
     pub fn can_withdraw(env: Env, user: Address) -> bool {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         let next_lock_id: u64 = env
             .storage()
@@ -1560,7 +1606,6 @@ impl SavingsVault {
     /// Returns a single lock entry by ID, or None if not found.
     pub fn get_lock(env: Env, user: Address, lock_id: u64) -> Option<LockEntry> {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         env.storage()
             .persistent()
@@ -1570,7 +1615,6 @@ impl SavingsVault {
     /// Returns a paginated list of lock entries for a user (oldest first).
     pub fn list_locks(env: Env, user: Address, offset: u32, limit: u32) -> Vec<LockEntry> {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         let next_lock_id: u64 = env
             .storage()
@@ -1578,20 +1622,19 @@ impl SavingsVault {
             .get(&DataKey::NextLockId(user.clone()))
             .unwrap_or(1);
 
-        let total = (next_lock_id - 1) as usize;
-        if limit == 0 || offset as usize >= total {
+        let total = next_lock_id.saturating_sub(1);
+        let offset_u64 = offset as u64;
+        if limit == 0 || offset_u64 >= total {
             return Vec::new(&env);
         }
 
-        let page_limit = limit.min(MAX_LOCK_PAGE_SIZE);
-        let end = (offset as usize)
-            .saturating_add(page_limit as usize)
-            .min(total);
+        let page_limit = limit.min(MAX_LOCK_PAGE_SIZE) as u64;
+        let end = offset_u64.saturating_add(page_limit).min(total);
         let mut page = Vec::new(&env);
 
         // Locks are 1-indexed (ids from 1 to next_lock_id - 1)
         // offset 0 means start at id 1
-        for i in (offset as u64 + 1)..=(end as u64) {
+        for i in (offset_u64 + 1)..=end {
             if let Some(lock) = env
                 .storage()
                 .persistent()
@@ -1642,7 +1685,6 @@ impl SavingsVault {
     /// - If the contract has not been initialized
     pub fn list_matured_locks(env: Env, user: Address, offset: u32, limit: u32) -> Vec<LockEntry> {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
 
         let next_lock_id: u64 = env
@@ -1705,7 +1747,6 @@ impl SavingsVault {
     /// - If the contract has not been initialized
     pub fn get_matured_lock_count(env: Env, user: Address) -> u32 {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
 
         let next_lock_id: u64 = env
@@ -1755,7 +1796,6 @@ impl SavingsVault {
     /// - If the contract has not been initialized
     pub fn get_matured_balance(env: Env, user: Address) -> i128 {
         Self::assert_initialized(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
-        Self::try_migrate(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
         Self::assert_supported_storage_version(&env).unwrap_or_else(|e| panic_with_error!(&env, e));
 
         let next_lock_id: u64 = env

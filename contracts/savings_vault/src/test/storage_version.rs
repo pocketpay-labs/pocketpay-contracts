@@ -37,13 +37,14 @@ fn test_legacy_missing_storage_version_works() {
     let version = client.get_version();
     assert_eq!(version, soroban_sdk::String::from_str(&env, "0.1.0"));
 
+    // Read-only queries must not mutate storage.
     let stored_version: u64 = env.as_contract(&contract_id, || {
         env.storage()
             .instance()
             .get(&DataKey::StorageVersion)
             .unwrap_or(0)
     });
-    assert_eq!(stored_version, 1);
+    assert_eq!(stored_version, 0);
 }
 
 #[test]

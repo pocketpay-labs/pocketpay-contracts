@@ -99,14 +99,14 @@ fn test_pre_initialization_calls_split_between_safe_defaults_and_deterministic_p
     let client = SavingsVaultClient::new(&env, &contract_id);
     let user = Address::generate(&env);
 
-    // Safe pre-initialization defaults.
+    // Safe pre-initialization version check.
     assert_eq!(client.get_version(), soroban_sdk::String::from_str(&env, "0.1.0"));
-    assert_eq!(client.get_min_deposit_amount(), 0);
-    assert_eq!(client.get_max_lock_duration(), 0);
-    assert_eq!(client.get_min_lock_duration(), 0);
 
     // Everything else fails before initialization (exact literal message
     // checked below in test_pre_initialization_panic_message_is_identical).
+    assert!(client.try_get_min_deposit_amount().is_err());
+    assert!(client.try_get_max_lock_duration().is_err());
+    assert!(client.try_get_min_lock_duration().is_err());
     assert!(client.try_get_token().is_err());
     assert!(client.try_get_admin().is_err());
     assert!(client.try_is_paused().is_err());

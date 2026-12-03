@@ -163,8 +163,8 @@ fn test_get_config_expired_pause_reports_not_paused() {
     env.ledger().set_timestamp(2_000); // past expiry
     let config = client.get_config();
     assert!(!config.paused);
-    // expiry timestamp is still stored even though pause has lapsed
-    assert_eq!(config.pause_expiry, 1_600_u64);
+    // expired pause reports 0 expiry
+    assert_eq!(config.pause_expiry, 0_u64);
 }
 
 /// get_config is non-mutating: calling it twice returns identical results.
