@@ -838,11 +838,7 @@ impl SavingsVault {
             .get(&DataKey::PauseExpiry)
             .unwrap_or(0);
 
-        if expiry != 0 && env.ledger().timestamp() >= expiry {
-            return false;
-        }
-
-        true
+        expiry == 0 || env.ledger().timestamp() < expiry
     }
 
     // -----------------------------------------------------------------------

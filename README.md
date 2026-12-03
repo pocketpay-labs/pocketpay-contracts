@@ -1,9 +1,9 @@
-# Stellar PocketPay — Savings Vault Contract
+# PocketPay — Savings Vault Contract
 
 [CHANGELOG](CHANGELOG.md)
 ## Security Considerations
 
-> **This contract is for educational and testnet use.** Review the following before any mainnet deployment.
+> **Note:** Currently deployed on Stellar Testnet. Complete an independent security audit before mainnet deployment.
 
 See the [Admin Role](docs/admin-role.md) document for details on what the `initialize(admin, token)` value records, what the admin can and cannot do today, and future admin design considerations.
 
@@ -224,7 +224,7 @@ stellar-pocketpay-contracts/
 
 ## Security Considerations
 
-> **This contract is for educational and testnet use.** Review the following before any mainnet deployment.
+> **Note:** Currently deployed on Stellar Testnet. Complete an independent security audit before mainnet deployment.
 
 ### Authorization
 - Every state-changing function calls `require_auth()` on the user's address.
@@ -244,7 +244,7 @@ stellar-pocketpay-contracts/
 - Admin and initialization flags use **instance** storage (tied to contract lifetime).
 
 ### Known Limitations
-- **Testnet / Educational Focus**: This contract has not undergone an external third-party audit; review all security assumptions before mainnet deployment.
+- **Pre-audit status**: This contract has not undergone an external third-party audit; review all security assumptions before mainnet deployment.
 - **Per-lock entries**: Locks are stored per `(user, lock_id)` and must be withdrawn individually via `withdraw_lock`.
 - **No admin recovery**: There is no mechanism for the admin to recover or migrate user funds.
 - **No upgrade mechanism**: The contract does not implement `upgrade()`. Consider adding this for mainnet.
